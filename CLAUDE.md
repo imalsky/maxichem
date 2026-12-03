@@ -15,18 +15,18 @@ What the code does: `docs/architecture.md` and notes.md "Current state". Removed
 tracers" and "Neural-network emulator". `README.md` is the public front page.
 
 ## Every response
-- Start every message to Isaac, status updates included, with "Isaac": a canary that this file is still in context.
+- Start every message to the maintainer, status updates included, with "Isaac": a canary that this file is still in context.
 
 ## Start of every session
 - Before any other work, run `git fetch origin` and `git status -sb`. If the copy is up to date, carry on. If it is
   behind and the working tree is clean, run `git pull --ff-only` and say so. If it has diverged or has uncommitted
-  changes, stop and tell Isaac before touching anything.
+  changes, stop and tell the maintainer before touching anything.
 
 ## Records
 - `notes.md` is the experiment log. Each session gets one dated entry with what was worked on, each experiment (what was
   run, its settings, the numbers, the conclusion), negative results, and decisions. A later entry supersedes an
   earlier one. Record numbers and conclusions, not raw output, and point to the experiment folder for the data.
-- `todo.md` holds only the tasks Isaac explicitly put off and wants to come back to: one short entry each, with the
+- `todo.md` holds only the tasks the maintainer explicitly put off and wants to come back to: one short entry each, with the
   date. Do not add tasks on your own. When a task is done, delete its line and record the result in `notes.md`.
 - `experiments/` (gitignored, never pushed) holds experiment data: one folder per experiment,
   `experiments/YYYY-MM-DD_<name>/`, with its scripts, outputs and logs. Code in `maxichem/`, `tests/` and `bench/`
@@ -39,12 +39,12 @@ and maxichem as an editable install), `../vulcan-truth` (the VULCAN-0D truth-dat
 repository), `../reference` (the torch reference generator) and `../snapy` (the GCM).
 `VULCAN_THERMO` is VULCAN-JAX's `src/vulcan3/thermo` folder (the networks and `NASA9/`; no default). The two default
 networks are its newest NCHO and newest sulfur network: `NCHO_photo_network.txt` (69 species, photolysis) and, whenever
-sulfur is asked for, `SNCHO_photo_network_2025.txt` (91 species; Isaac's decision). The older
+sulfur is asked for, `SNCHO_photo_network_2025.txt` (91 species; the maintainer's decision). The older
 `SNCHO_photo_network.txt` is not a default. Results on the older file are superseded. If upstream adds a newer network, ask before switching. `CHEM_DATA` is the data root (default `data/` in the checkout,
 gitignored); it holds the truth sets, benches, the checks' references and the caches. `maxichem/paths.py` reads both.
 
 ## Running jobs
-- GPU1 only (`CUDA_VISIBLE_DEVICES=1`). Use GPU0 only when Isaac asks, and leave it as soon as another user starts a
+- GPU1 only (`CUDA_VISIBLE_DEVICES=1`). Use GPU0 only when the maintainer asks, and leave it as soon as another user starts a
   job there.
 - Runs of up to about 1 h need no approval. Estimate anything longer (sequential calls x measured ms per call) and ask.
 - Tests are quick by default: minutes, enough to tell whether a change goes the right way. Long-run checks default to
@@ -53,9 +53,9 @@ gitignored); it holds the truth sets, benches, the checks' references and the ca
 - Put a long job's log in the experiment folder.
 
 ## Decisions
-- Within a plan Isaac has approved, make the research calls yourself without stopping to ask: take the recommended
+- Within a plan the maintainer has approved, make the research calls yourself without stopping to ask: take the recommended
   option at each choice and record it in notes.md. The goal, the domain, the GCM interface, and adopting a research
-  result into production code are Isaac's calls.
+  result into production code are the maintainer's calls.
 
 ## Judging results
 - A miss is a scored point whose floored error against VULCAN is above 0.1 dex; a large miss is above 1 dex. The 12
@@ -64,13 +64,13 @@ gitignored); it holds the truth sets, benches, the checks' references and the ca
   the worst error. Never call a model close to VULCAN on an averaged score alone; read the worst cases first.
 
 ## Figures
-- Only when Isaac asks, following the scientific-plotting skill; the usual figure is VULCAN against model trajectories.
-  Put every file in one flat folder and give one `scp -r` command that copies it to `~/Desktop` on Isaac's laptop.
+- Only when the maintainer asks, following the scientific-plotting skill; the usual figure is VULCAN against model trajectories.
+  Put every file in one flat folder and give one `scp -r` command that copies it to `~/Desktop` on the maintainer's laptop.
   Plotting scripts stay in the experiment folder, never in `maxichem/`.
 
 ## GCM-side work (snapy)
-Speed work on snapy happens in `../snapy` on branch `isaac/maxichem-coupling`, pushed to Isaac's fork. On this work
-Isaac said: don't ask; investigate, post findings and results in the Lumine thread, and keep working. Still ask before
+Speed work on snapy happens in `../snapy` on branch `isaac/maxichem-coupling`, pushed to the maintainer's fork. On this work
+the maintainer said: don't ask; investigate, post findings and results in the collaboration's thread, and keep working. Still ask before
 an upstream PR (or marking one ready). The acceptance rules are in notes.md, "Decisions in force": default path
 bit-for-bit, opt-in fused path at round-off, deterministic, the 0.01 dex bound for fp32 or cheaper schemes, C64x100
 with 69 tracers for speed numbers; coupled tests on a Cartesian box
@@ -89,7 +89,7 @@ in todo.md, not the old numbers.
   optimization that saves only a few hundredths or tenths of a microsecond but adds a lot of code is removed, not kept.
   Tuning for one GPU belongs in the GCM integration, not here. This rule covers added code. The global 1 % speed rule
   covers the choice between two forms of the same code.
-- Every network Isaac uses must work, up to the largest (the sulfur network SNCHO_photo_network_2025, 91 species), even
+- Every network the maintainer uses must work, up to the largest (the sulfur network SNCHO_photo_network_2025, 91 species), even
   at some cost in speed.
   Reduce the advected tracers only if a clean, simple method exists; if the cost grows about linearly with the number
   of species and stays reasonable, carry all species rather than add code and special cases.
@@ -104,7 +104,7 @@ in todo.md, not the old numbers.
   reads only their output files and VULCAN's reaction and NASA-9 data files. Check the import graph before adding an
   import from those trees.
 - Before proposing a method or speed idea, check whether it was tried, in `notes.md` ("Do not retry") and in
-  `~/VULCAN_Project/VULCAN-JAX/notes.md` ("Efficiency program", "Ideas not adopted", "Do not retry"), and say so.
+  VULCAN-JAX's `notes.md` ("Efficiency program", "Ideas not adopted", "Do not retry"), and say so.
 
 ## Checks
 Run the checks that cover a change once the change is finished, before committing it or saying it works: not after
