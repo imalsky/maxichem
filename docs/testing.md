@@ -7,7 +7,7 @@ pytest -m gpu -s                      # the GPU tests, with each case's numbers
 ```
 
 CI runs the CPU tests and compiles every kernel with NVRTC, with no GPU. The GPU tests stay local, and skip only where there is no GPU.
-A check whose `VULCAN_THERMO`, reference data (README.md lists them) or CUDA toolkit is missing fails, and its message names what is missing.
+A check whose `VULCAN_THERMO`, reference data (listed below) or CUDA toolkit is missing fails, and its message names what is missing.
 
 | File | What it tests | Needs |
 | --- | --- | --- |
@@ -134,3 +134,26 @@ negative states, the largest change of an element ratio (to H) on paths without 
 
 `--ref` pairs a run with a saved run of the same tier and the same truth (digests of the scored truth and forcing): per path the change of
 the worst error and the largest state change, counts above 0.01 and 0.03 dex, steps per call, unfinished calls and latency.
+
+## Data the checks need
+
+The checks and benches read stored references and truth data that are not part of this repository. They are found
+under `CHEM_DATA` (default: `data/` in the checkout):
+
+    benches/kincuda/libref10.npz       outputs of the torch reference solver on the check's inputs (NCHO_photo)
+    benches/kincuda/libref10_SNCHO25.npz  the same for the sulfur network SNCHO_photo_network_2025
+    benches/kincuda/jref_SNCHO25.npz   J of a 1-D WASP-39b model on that network (the derivative check's sulfur J)
+    benches/yardstick/design/          recorded starts used as check inputs
+    benches/designs/decision/P/        test panel P (paths, starts, forcing)
+    truth_v3/boxes_ncho/               VULCAN-0D truth boxes (Sobol design, 131,072 boxes, 0 to 1e8 s)
+    truth_v3/qual_ncho/                VULCAN-0D truth paths (GCM-like forcing with mixing)
+    truth_v3/boxes_sncho25/, boxes_sncho25p/, qual_sncho25/   the same for SNCHO_photo_network_2025
+    truth_v2/old_network/boxes_ncho_r5e-3/boxes_000.npz   input states of the derivative check
+    benches/kintest/                   saved quick runs of bench/kintest.py (quick_ncho_v3_ref1.npz NCHO, quick_sncho25_v3_ref1.npz sulfur)
+
+Each check stops with a message that names the missing files. Each stored reference of the parity tests
+carries a digest of its inputs, and the check refuses inputs that differ. The truth sets and the references record
+the collision rule they were made with (`RATE_RULE`, docs/method.md), and the checks refuse any other; truth_v2/ holds
+the truth of the earlier rule, kept only as a record. `bench/kintest.py` refuses a truth set that
+is not complete (boxes not run, failed runs, bad states, or truth paths missing from its job list), and a paired run
+refuses a saved run made on other truth data (a digest of the scored truth).

@@ -16,7 +16,7 @@ Tasks put off to return to, with the date deferred.
 - 2026-11-03. Benchmark on the NAS GH200s.
   - The call is fp64 throughout. The RTX 6000 Ada runs fp64 at 1/64 of its fp32 rate; the GH200's fp64 peak is far
     higher, so the cost per cell-call should drop a lot (not measured).
-  - Run the speed tables of README.md (quiet gas and the mixing bed, NCHO_photo and SNCHO_photo_network_2025) and the
+  - Run the speed tables of docs/results.md (quiet gas and the mixing bed, NCHO_photo and SNCHO_photo_network_2025) and the
     checks there.
 - 2026-11-05. Sphere heating bug (notes.md, 2026-11-05 18:53).
   - Bug: heat = -(A_top F_top - A_bot F_bot) / V with the column's plane-parallel fluxes gives a false 2 F / r per volume on

@@ -67,7 +67,7 @@ repos:
         language: python
         additional_dependencies: ["clang-tidy==23.1.4"]
         entry: clang-tidy --quiet --warnings-as-errors=*
-        # Edit: list C++ host files here too, with their own compile database (see README.md).
+        # Edit: list C++ host files here too, with their own compile database (see docs/gcm.md).
         files: \.cu$
       - id: check-size-limits
         name: size limits

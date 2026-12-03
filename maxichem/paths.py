@@ -1,7 +1,7 @@
 """Data locations of the checks and benches, under one root.
 
 The solver reads only the network files it is given. Each function reads its environment variable when it is called,
-not at import. README.md lists the data. A check whose data are missing fails through ``need``.
+not at import. docs/testing.md lists the data. A check whose data are missing fails through ``need``.
 """
 
 import os
@@ -95,6 +95,6 @@ def need(*files: str | Path) -> None:
     if missing:
         raise FileNotFoundError(
             "missing reference data: " + ", ".join(missing) + "\nThe checks and benches read data that are "
-            'not part of this repository (README.md, "Tests and the data they need"); set CHEM_DATA '
+            'not part of this repository (docs/testing.md, "Data the checks need"); set CHEM_DATA '
             "to the folder that holds them."
         )

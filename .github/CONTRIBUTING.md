@@ -16,7 +16,7 @@ uvx pre-commit run --all-files   # format, lint, types, spelling, size limits
 uv run pytest -m "not slow and not gpu"   # what CI runs
 ```
 
-GPU tests run on a machine with a GPU and never in CI. They and the slow tests need `VULCAN_THERMO`, `CHEM_DATA` (README.md) and a
+GPU tests run on a machine with a GPU and never in CI. They and the slow tests need `VULCAN_THERMO`, `CHEM_DATA` (docs/testing.md) and a
 CUDA toolkit, and fail with a message naming what is missing.
 
 ## What a change needs
