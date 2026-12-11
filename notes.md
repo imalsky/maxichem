@@ -2550,8 +2550,9 @@ decisions in it:
   Coupled sulfur run (C32x100, 614,400 cells, 300 cycles, reuse alone; queue/g_sn_reuse.log, compare_gcm_sn.py):
   solver 0.914 -> 0.733 us (1.25x), 92 % of cells reuse, worst final change 0.0023 dex (p99 0.0002), 601 cells
   above 1e-3, none above 0.01, no guard counts; peak reserved memory 14.2 -> 29.2 GB. GPU suite, CPU tiers and
-  test_export_cpp (C++ bitwise the Python call) pass on the committed code. Branch `speed`, commit e2f492d.
-  Adopting it in the GCM, and whether to cap the row's age or its T / P / J change, are the maintainer's calls.
+  test_export_cpp (C++ bitwise the Python call) pass on the committed code. Merged to main (e2f492d). Decision:
+  reuse stays off by default and the GCM does not pass a buffer; a cap on the row's age or its T / P / J change
+  is undecided.
 
 ## References (by topic)
 
