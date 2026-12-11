@@ -509,6 +509,8 @@ One item each: what, the result, when. Reduced-tracer results are in "Reduced tr
 - fp32 LU with refinement: 0.07-0.16 dex errors (2026-10-31). fp32 exp: no gain.
 - fp32 throughout (state, right-hand side, Jacobian, LU, solves, step control; rates rounded from fp64): 50-250x the
   steps, unfinished calls, median errors 2.8-4.4 dex against fp64 (2026-12-10).
+- Double-float (fp32 pairs) dense trailing LU at 4 cells per SM: 1.4-1.8x slower than fp64, though accurate to 1e-6
+  dex (2026-12-10).
 - Thread-per-cell generated code: register spill, 2.3x slower than the library. Atomic Jacobian scatter: 15 % slower. A
   generated straight-line step: 131 against 33 us (shared GPU), 575 s compile (2026-10-30 / 31).
 - Level-scheduled LU -7 %; a per-round warp vote -8 %; rates in shared memory -7.5 %. Every minimum-degree tie-break
@@ -2454,7 +2456,7 @@ decisions in it:
   snapy alone on an idle machine. A trustworthy flow-alone figure needs an idle machine or the GH200. The chemistry meets oracle.md's 10 us limit at this batch (0.53 and 1.07 us at 614,400 cells;
   the oracle's batch is 2,457,600).
 
-### 2026-12-10 14:00 to 16:19: where the call's time goes; fp32 throughout (experiments/2026-12-10_speed)
+### 2026-12-10 14:00 to 16:39: where the call's time goes; fp32 throughout; double-float (experiments/2026-12-10_speed)
 - Goal set by the maintainer: 0.2 us per cell-call on the RTX 6000 Ada (bench/gpu_speed.py, NCHO_photo, dark, settled
   gas), or a proof that it cannot be reached. Numerics changes and reuse across calls may be checked.
 - Baseline at 16081de, GPU 1: 0.358 us dark at 1.00 step per call, 0.656 us lit at 2.58 steps. A dt = 0 call (screen,
@@ -2480,6 +2482,14 @@ decisions in it:
   1.3e-8. Everything in fp32, with the fp64 rates rounded to fp32: 521 / 204 steps per call, 26,792 unfinished calls,
   drift 6.3e-4; against fp64 the worst scored gas is off by a median 2.8 dex in the boxes (206 of 256 cells > 0.1 dex)
   and 4.4 dex in the chain (252 of 256 cells). The fp32 rate laws themselves were not run.
+- Double-float LU and solves are accurate but not faster (df_test.py, dfbench.cu). Accuracy: the same 256 cells and
+  path, with every operation of the LU and the four solves rounded to 48 bits in fp32's exponent range (grid 2^-149,
+  overflow above 3.4e38): the same step counts as fp64 (8.94 / 12.30), worst gap 1.0e-6 dex in the boxes and 4.7e-7 in
+  the chain. The floor, the same fp64 LU in another operation order: 5.1e-8 dex. Speed: factor_trailing's loop alone,
+  ns per 32x32 block at 4 / 8 / 16 warps per SM: fp64 41.8 / 36.5 / 35.9; double-float with the accurate sum 74.7 /
+  43.1 / 29.9, with the sloppy sum 58.2 / 32.9 / 25.3. fp64 is already pipe-bound at 4 warps; the double-float chain
+  is latency-bound there, and the kernel holds 4 such warps per SM. fp64 at 4 warps (41.8 ns) matches the kernel's
+  dense LU section (54k of 543k cycles, about 36 ns). The 40-bit margin run was stopped as moot.
 
 ## References (by topic)
 
