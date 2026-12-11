@@ -507,6 +507,8 @@ One item each: what, the result, when. Reduced-tracer results are in "Reduced tr
   layer-parallel solvers (cyclic reduction, BCR), warm starts, float32 in the step, Jacobian / LU reuse across steps,
   tensor cores, register-resident inverses.
 - fp32 LU with refinement: 0.07-0.16 dex errors (2026-10-31). fp32 exp: no gain.
+- fp32 throughout (state, right-hand side, Jacobian, LU, solves, step control; rates rounded from fp64): 50-250x the
+  steps, unfinished calls, median errors 2.8-4.4 dex against fp64 (2026-12-10).
 - Thread-per-cell generated code: register spill, 2.3x slower than the library. Atomic Jacobian scatter: 15 % slower. A
   generated straight-line step: 131 against 33 us (shared GPU), 575 s compile (2026-10-30 / 31).
 - Level-scheduled LU -7 %; a per-round warp vote -8 %; rates in shared memory -7.5 %. Every minimum-degree tie-break
@@ -2451,6 +2453,33 @@ decisions in it:
   single steps (240 ms at a 251 s step) would give about 1,050 (estimate), so the figure is within reach only for
   snapy alone on an idle machine. A trustworthy flow-alone figure needs an idle machine or the GH200. The chemistry meets oracle.md's 10 us limit at this batch (0.53 and 1.07 us at 614,400 cells;
   the oracle's batch is 2,457,600).
+
+### 2026-12-10 14:00 to 16:19: where the call's time goes; fp32 throughout (experiments/2026-12-10_speed)
+- Goal set by the maintainer: 0.2 us per cell-call on the RTX 6000 Ada (bench/gpu_speed.py, NCHO_photo, dark, settled
+  gas), or a proof that it cannot be reached. Numerics changes and reuse across calls may be checked.
+- Baseline at 16081de, GPU 1: 0.358 us dark at 1.00 step per call, 0.656 us lit at 2.58 steps. A dt = 0 call (screen,
+  rates, write, guard) costs 0.086 us, so one Rodas3 step costs 0.275 us.
+- The card (fp64cap.cu, convcap.cu): a warp fp64 fma costs the same with 1, 8, 16 or 32 active lanes, 0.132 per SM per
+  ns, saturated from 2 warps per SM; fp32 runs 60-67x faster; fp32 <-> fp64 conversions cost about as much as a fp64
+  fma (0.16 / 0.21 per SM per ns).
+- 4 cells per SM (shared memory: 23.8 KB per cell). Forced to 2 / 3 / 4 cells per SM: 0.520 / 0.394 / 0.358 us.
+- Section clocks (a scratch copy with clock64 timers; cycles of one cell at 4 cells per SM, 543k in all): rates 105k
+  (Gibbs 31k), stage 2-4 solves 97k, Jacobian stream 67k, w 15k, sparse LU 52k, dense trailing LU 54k, stage 3-4
+  right-hand sides 45k, stage 1 solves 44k, fresh right-hand side 30k, step control 18k, screen and write 13k. From 3 to
+  4 cells per SM the rates, Jacobian, dense LU and step control stay flat per cell; the sparse LU and the solves still
+  fall 9-25 %.
+- Timing only, results not checked: Gibbs as one polynomial with the constants divided on the host, the falloff
+  division turned into a product and an exp with an fp32 core: rates 105k -> 72k cycles (-6.6 % of the call). The exp
+  alone: -2.6 %. fp32 Jacobian products summed as a float pair: 65k -> 61k, so the Jacobian stream is not bound by
+  fp64 arithmetic.
+- NVBit (1.8.2 and 1.7.2, with nvdisasm 12.8) gets no kernel callbacks on this machine (driver 535, profiling admin-only).
+- fp32 throughout fails (fp32_test.py, fp32_test_results.jsonl). The torch reference solver (Rodas3, unpivoted LU, the
+  production step control, rtol 1e-3, atol 1e-25) on 256 cells (300-3000 K, 1e-5-100 bar, metallicity 0.1-300x, half
+  of those below 0.03 bar lit), 25 box stops to 1e8 s from a fresh start, then 100 calls of 70 s with T jitter 1e-3 and
+  1 % mixing every 10th call. fp64: 8.9 steps per call in the boxes, 12.3 in the chain, 0 unfinished, element drift
+  1.3e-8. Everything in fp32, with the fp64 rates rounded to fp32: 521 / 204 steps per call, 26,792 unfinished calls,
+  drift 6.3e-4; against fp64 the worst scored gas is off by a median 2.8 dex in the boxes (206 of 256 cells > 0.1 dex)
+  and 4.4 dex in the chain (252 of 256 cells). The fp32 rate laws themselves were not run.
 
 ## References (by topic)
 
