@@ -2460,7 +2460,7 @@ decisions in it:
   snapy alone on an idle machine. A trustworthy flow-alone figure needs an idle machine or the GH200. The chemistry meets oracle.md's 10 us limit at this batch (0.53 and 1.07 us at 614,400 cells;
   the oracle's batch is 2,457,600).
 
-### 2026-12-10 14:00 to 21:55: where the call's time goes; fp32 throughout; double-float; the fp64 bound; reuse across calls (experiments/2026-12-10_speed)
+### 2026-12-10 14:00 to 00:35: where the call's time goes; fp32 throughout; double-float; the fp64 bound; reuse across calls (experiments/2026-12-10_speed)
 - Goal set by the maintainer: 0.2 us per cell-call on the RTX 6000 Ada (bench/gpu_speed.py, NCHO_photo, dark, settled
   gas), or a proof that it cannot be reached. Numerics changes and reuse across calls may be checked.
 - Baseline at 16081de, GPU 1: 0.358 us dark at 1.00 step per call, 0.656 us lit at 2.58 steps. A dt = 0 call (screen,
@@ -2547,6 +2547,9 @@ decisions in it:
   settled dark NCHO, 1,382,400 cells, 1 step per call): 0.363 us without a buffer, 0.2347 us with one (1.55x). This
   is the best case, every cell reusing; the bound of 0.2 us is not reached. kintest full NCHO (reuse/ copy with the
   same rule, against main's numerics): 0 misses either way, path changes at most 0.0017 dex, steps +0.2-1.7 %.
+  kintest full sulfur (the same; queue/f_main_sncho.log, f_both_sncho.log, 81 min each): main 0 path misses (worst
+  0.007 dex) and only the two pinned box misses, held; with reuse the same misses, worst path error rise 0.0035 dex,
+  largest state change 9.1e-4 dex, none above 0.01, steps +0.2-1.4 %, no unfinished call, no guard counts.
   Coupled sulfur run (C32x100, 614,400 cells, 300 cycles, reuse alone; queue/g_sn_reuse.log, compare_gcm_sn.py):
   solver 0.914 -> 0.733 us (1.25x), 92 % of cells reuse, worst final change 0.0023 dex (p99 0.0002), 601 cells
   above 1e-3, none above 0.01, no guard counts; peak reserved memory 14.2 -> 29.2 GB. GPU suite, CPU tiers and
