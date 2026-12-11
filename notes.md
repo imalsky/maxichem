@@ -503,6 +503,10 @@ One item each: what, the result, when. Reduced-tracer results are in "Reduced tr
   (2026-12-10, kintest quick NCHO: unlimited 461 paths, 6.56 dex; refactor every 5 calls or on T > 0.1 % / P > 0.5 %:
   142 paths, 1.06 dex). The 2026-11-02 study (unlimited 7 paths, 0.80 dex; the 5-call rule passing at 1.18-1.34x)
   did not record its try-size rule. Reuse only at an equal try size passes; see the 2026-12-10 log entry.
+- exp with an fp32 core (2^n in the exponent bits times exp2f of the reduced argument, 2.5e-7 relative) in the rate laws
+  and the reverse rates: the call's results are no longer smooth in T and the rate table at that level, so test_ad's
+  finite differences of T and rc fail (p90 2e-4 to 4e-3 against the bar 1e-4; main 0 FAIL); worth about 2.6 % of the
+  call (2026-12-10).
 - Tried and rejected in VULCAN-JAX (its notes: "Efficiency program", "Ideas not adopted", "Do not retry"):
   layer-parallel solvers (cyclic reduction, BCR), warm starts, float32 in the step, Jacobian / LU reuse across steps,
   tensor cores, register-resident inverses.
@@ -2456,7 +2460,7 @@ decisions in it:
   snapy alone on an idle machine. A trustworthy flow-alone figure needs an idle machine or the GH200. The chemistry meets oracle.md's 10 us limit at this batch (0.53 and 1.07 us at 614,400 cells;
   the oracle's batch is 2,457,600).
 
-### 2026-12-10 14:00 to 17:54: where the call's time goes; fp32 throughout; double-float; the fp64 bound; reuse across calls (experiments/2026-12-10_speed)
+### 2026-12-10 14:00 to 21:55: where the call's time goes; fp32 throughout; double-float; the fp64 bound; reuse across calls (experiments/2026-12-10_speed)
 - Goal set by the maintainer: 0.2 us per cell-call on the RTX 6000 Ada (bench/gpu_speed.py, NCHO_photo, dark, settled
   gas), or a proof that it cannot be reached. Numerics changes and reuse across calls may be checked.
 - Baseline at 16081de, GPU 1: 0.358 us dark at 1.00 step per call, 0.656 us lit at 2.58 steps. A dt = 0 call (screen,
@@ -2519,6 +2523,35 @@ decisions in it:
   (the card has 48 GB). Not run yet: the full tier, sulfur in the coupled run, lit gas. At 2,457,600 cells the
   buffer is 41 GB (NCHO) and 59 GB (sulfur). The derivative kernels and the C++ call would have to carry the same
   state.
+- Faster rate coefficients, not adopted (exp1/, patch_stack.py, stack/; queue/). Three changes: exp with an fp32 core,
+  G / RT as one fp64 polynomial with the constants divided on the host, and the falloff division as a product. Timing
+  with all three, settled dark NCHO, 1,382,400 cells: 0.3467 us (main about 0.361 us); with reuse as well 0.219 us.
+  kintest quick: no new misses, worst path change 0.0001 dex (NCHO) and 0.0000 (sulfur). The GPU suite then failed:
+  the fp32-core exp breaks test_ad's finite differences of T and rc ("Do not retry"). Without it, the G / RT
+  polynomial alone passes test_ad but fails two test_guard tests: their recorded box 98666, whose one-step call drifts
+  and takes the recovery's retry, no longer drifts at the new rounding (flag 0, not 1), so the retry path goes
+  untested. Its own gain was not measured, and it would keep a second form of the thermo data beside the derivative
+  kernels' NASA-9 rows, so it was dropped too; the falloff form went with it (a small gain, and other far-edge
+  results). An independent review checked the polynomial's algebra (1.1e-15 against H/RT - S/R).
+- Reuse adopted as an option, off by default (CudaSolver.reuse_buffer, reuse=; docs/method.md "Reuse across calls").
+  A cell's row: valid flag, try size, M0's factors, 1 / diagonal, c0, z (2 + nnz + 2 ns + 1 doubles: 16.1 KB NCHO,
+  23.3 KB sulfur). A first try reuses the row at exactly the stored try size; any rejected first try, and any cell the
+  guard flags, invalidates it. No limit on age or on changes of T, P, J or the state: the step control judges the
+  try. The derivative calls and the C++ call take no buffer. With no buffer the results are bitwise main's
+  (bitwise_default.py: 42 arrays, both networks, four lit and dark calls). An independent review found no race and
+  checked the stored values and the retry path; it named the unbounded age as the risk. Terminator test
+  (terminator.py, copy with the equal-size rule; 20,000 settled cells, 10 dark, 30 lit, 30 dark calls at 70 s, J
+  per branch 1e-12 to 1e-2 s^-1): against no reuse, worst 0.0014 dex lit and 0.0023 dark again; no cell above
+  0.01 dex; steps +1.6-3 %. The same test on the committed code (terminator_prod.py): NCHO 0.0010 / 0.0023 dex,
+  sulfur 0.0009 / 0.0023 dex, none above 0.01, all cells done. Timing on the committed code (reuse_driver_prod.py,
+  settled dark NCHO, 1,382,400 cells, 1 step per call): 0.363 us without a buffer, 0.2347 us with one (1.55x). This
+  is the best case, every cell reusing; the bound of 0.2 us is not reached. kintest full NCHO (reuse/ copy with the
+  same rule, against main's numerics): 0 misses either way, path changes at most 0.0017 dex, steps +0.2-1.7 %.
+  Coupled sulfur run (C32x100, 614,400 cells, 300 cycles, reuse alone; queue/g_sn_reuse.log, compare_gcm_sn.py):
+  solver 0.914 -> 0.733 us (1.25x), 92 % of cells reuse, worst final change 0.0023 dex (p99 0.0002), 601 cells
+  above 1e-3, none above 0.01, no guard counts; peak reserved memory 14.2 -> 29.2 GB. GPU suite, CPU tiers and
+  test_export_cpp (C++ bitwise the Python call) pass on the committed code. Branch `speed`, commit e2f492d.
+  Adopting it in the GCM, and whether to cap the row's age or its T / P / J change, are the maintainer's calls.
 
 ## References (by topic)
 
