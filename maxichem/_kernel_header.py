@@ -52,6 +52,7 @@ from ._tables import (
     recovery_layout,
     regions,
     retry_layout,
+    reuse_layout,
     scratch_layout,
 )
 
@@ -180,12 +181,14 @@ def call_header(tab: dict[str, Any], cpb: int, wsh: bool, drift: float) -> str:
         "S": call_scratch,
         "SR": recovery_scratch,
         "RSC": retry_layout(tab)[0],
+        "RU": reuse_layout(tab)[0],
     }
     macros = {
         "CALL_STRIDE": call_stride,
         "RECOVER_STRIDE": recover_stride,
         "RATE_SLOTS": rate_size,
         "W_DOUBLES": dense_w_doubles(tab),
+        "RU_DOUBLES": reuse_layout(tab)[1],
         **_offset_macros(layouts),
         "NS": ns,
         "NR": tab["nr"],

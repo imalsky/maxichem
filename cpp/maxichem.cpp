@@ -25,9 +25,9 @@ constexpr int kWarpLanes = 32;                      // WARP_LANES: threads per w
 constexpr char const* kPhotolysisArgument = "Jin";  // PHOTOLYSIS_ARGUMENT
 constexpr size_t kCountSlotsAroundNames = 2;        // the two cell queues around the export's "counts" names
 // The kernel parameters a call supplies besides the export's tables and J; operator() fills exactly these.
-constexpr std::array<char const*, 20> kCallArguments{"x0",    "Ta",   "Pa",        "dta",     "hin",    "hio",   "xout",
-                                                     "doneo", "noko", "status",    "redo",    "list",   "count", "B",
-                                                     "rtol",  "atol", "max_steps", "scratch", "sround", "jround"};
+constexpr std::array<char const*, 21> kCallArguments{
+    "x0",   "Ta",    "Pa", "dta",  "hin",  "hio",       "xout",    "doneo",  "noko",   "status", "redo",
+    "list", "count", "B",  "rtol", "atol", "max_steps", "scratch", "sround", "jround", "reuse"};
 // Each kernel's parameters in order, as KERNEL_ARGUMENTS in maxichem/_constants.py, so that an export with another
 // contract is refused before anything runs; call and recover take J last with photolysis. Kept here as well because
 // the caller must know what it can supply; every test_export_cpp case exports from Python and loads it here, so a
@@ -39,9 +39,9 @@ struct KernelArguments {
 };
 std::array<KernelArguments, 3> const kKernelArguments{{
     {"call",
-     {"x0",    "Ta",      "Pa",   "dta",  "hio",       "xout", "doneo",  "noko",  "status",
-      "count", "B",       "rtol", "atol", "max_steps", "perm", "blob",   "rc",    "rf",
-      "nasa",  "scratch", "sst",  "jt",   "lu",        "optr", "sround", "jround"},
+     {"x0",    "Ta",      "Pa",   "dta",  "hio",       "xout", "doneo",  "noko",   "status",
+      "count", "B",       "rtol", "atol", "max_steps", "perm", "blob",   "rc",     "rf",
+      "nasa",  "scratch", "sst",  "jt",   "lu",        "optr", "sround", "jround", "reuse"},
      true},
     {"guard", {"x0", "xout", "doneo", "noko", "status", "atoms", "redo", "list", "count", "B", "atol"}, false},
     {"recover",
@@ -328,6 +328,8 @@ CallResult Solver::operator()(torch::Tensor x, torch::Tensor T, torch::Tensor P,
                                                                        {"count", &count_}}};
   for (auto const& [name, t] : inputs) tensor(name, *t);
   if (nj_) tensor(kPhotolysisArgument, J);
+  pointers.push_back(nullptr);  // no reuse of factors across calls: the Python solver offers it
+  values["reuse"] = &pointers.back();
   values["B"] = &B;
   values["rtol"] = &rtol;
   values["atol"] = &atol;

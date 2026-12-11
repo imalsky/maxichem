@@ -30,6 +30,11 @@
   whole call raises ValueError (C++: `std::invalid_argument`) when any cell is refused, naming the count and the first
   cell of each kind. The sum is judged once, in the order the call kernel adds it. Reading the counts back for this is
   the call's one host sync. Inputs of the wrong shape, dtype or device raise before any launch.
+- Optional, Python only: `reuse=solver.reuse_buffer(cells)` keeps each cell's first-try factors between calls
+  ([method.md](method.md#reuse-across-calls)). Keep the buffer with the cells, each in the same row at every call
+  (and in restart files, or start from a new zeroed one). It costs `solver.reuse_doubles` doubles per cell, 16 KB
+  (NCHO_photo) or 23 KB (2025 sulfur): 22 GB and 32 GB at 1,382,400 cells. The measured gain in coupled runs is
+  in notes.md (2026-12-10).
 - Not done here: radiation, transport, condensation.
 - From C++ (no Python in the time loop): `solver.export(folder)` writes the kernels (source and cubin for this GPU),
   their tables and the launch sizes; `cpp/maxichem.hpp` (`maxichem::Solver`, libtorch and the CUDA driver API) loads

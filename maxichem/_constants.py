@@ -148,7 +148,7 @@ PHOTOLYSIS_KERNEL_NAMES = ("call", "recover")  # the solver kernels that take J 
 KERNEL_ARGUMENTS = {
     "call": (
         "x0", "Ta", "Pa", "dta", "hio", "xout", "doneo", "noko", "status", "count", "B", "rtol", "atol", "max_steps",
-        "perm", "blob", "rc", "rf", "nasa", "scratch", "sst", "jt", "lu", "optr", "sround", "jround",
+        "perm", "blob", "rc", "rf", "nasa", "scratch", "sst", "jt", "lu", "optr", "sround", "jround", "reuse",
     ),
     "guard": ("x0", "xout", "doneo", "noko", "status", "atoms", "redo", "list", "count", "B", "atol"),
     "recover": (

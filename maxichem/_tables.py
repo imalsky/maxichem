@@ -519,6 +519,12 @@ def retry_layout(tab: dict[str, Any]) -> tuple[dict[str, int], int]:
     return regions([("F", ns), ("U", ns), ("JN", tab["nnz"])])
 
 
+def reuse_layout(tab: dict[str, Any]) -> tuple[dict[str, int], int]:
+    """Return a cell's row of the reuse buffer (RU_*): valid flag, try size (s), M0's factors, 1 / diagonal, c0, z."""
+    ns = tab["ns"]
+    return regions([("VALID", 1), ("H", 1), ("M", tab["nnz"]), ("DINV", ns + 1), ("Z", ns)])
+
+
 def call_layout(tab: dict[str, Any]) -> tuple[dict[str, int], int]:
     """Return the call kernel's shared memory per cell (C_*, PERC).
 

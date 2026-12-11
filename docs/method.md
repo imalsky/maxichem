@@ -115,6 +115,17 @@ Sherman-Morrison formula adds the rank-one term.
 - The call ends at `CALL_END` times dt, or after max_steps tries. It returns the mole fractions, the next step size, done and
   the accepted steps.
 
+### Reuse across calls
+
+Off unless the caller passes a reuse buffer. A cell's first try of a call keeps $M_0$'s LU factors, their inverse
+diagonal, the Sherman-Morrison factor $c_0$ and $z = M_0^{-1} w$ in the cell's row. The next call's first try reuses them
+when its size equals that try's size exactly: it evaluates f(N) only and solves stage 1 for K1 alone. The stages and the
+step control are unchanged, so the try is Rodas3's with the Jacobian and w of an earlier state, and the error estimate
+judges it. A rejected first try marks the row invalid, and the next call factors afresh; so does a cell the guard flags.
+With an unchanged state the reused try takes the bits of a fresh one. The equal size is required: reuse at another size
+missed VULCAN (notes.md, Rodas3 reuse). The row is not tied to T, P, J or the state: in GCM steps (T and P change by up to
+1.6 %) and at a terminator (J switched on and off at fixed dt), results stayed within 0.003 dex of the fresh call.
+
 Production settings: rtol `DEFAULT_RTOL`, atol `ATOL`, max_steps `DEFAULT_MAX_STEPS`. Trace species well below 1e-20 can grow
 by many orders of magnitude, as sulfur species do in lit gas below 800 K, so the error control must follow them; atol also sets
 the guard's clamping allowance.

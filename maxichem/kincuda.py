@@ -47,6 +47,7 @@ from ._tables import (
     pack_small_tables,
     rates_fit_in_block,
     recovery_layout,
+    reuse_layout,
     scratch_layout,
     tables_for_device,
 )
@@ -155,6 +156,8 @@ class CudaSolver(Solver):
         self.max_blocks, self.rec_blocks = prop.multi_processor_count * blocks, prop.multi_processor_count * rec_blocks
         self.stride = scratch_layout(tab, False)[1]  # the call kernel's cell slot and the recover kernel's block
         self.stride_rec = scratch_layout(tab, not wsh)[1]
+        ru, self.reuse_doubles = reuse_layout(tab)  # a cell's row of the reuse buffer
+        self._reuse_valid = ru["VALID"]
         self.info = {
             "ns": self.ns,
             "nr": self.nr,
@@ -239,6 +242,7 @@ class CudaSolver(Solver):
         atol: float = ATOL,
         max_steps: int = DEFAULT_MAX_STEPS,
         J: torch.Tensor | None = None,
+        reuse: torch.Tensor | None = None,
     ) -> LaunchResult:
         """Launch the call, the guard and the recovery; read the counts; refuse bad input and T out of range.
 
@@ -257,6 +261,10 @@ class CudaSolver(Solver):
         J : torch.Tensor, optional
             Photolysis rates [B, branches] in s^-1, keyword only: required with ``photo=True`` (dark cells pass
             zeros); without photolysis None or an empty [B, 0] J, and a J with columns is refused.
+        reuse : torch.Tensor, optional
+            Keyword only: this solver's ``reuse_buffer(B)``, kept by the caller with each cell in the same row at
+            every call. A first try of the size the cell's last first try had reuses that try's factors
+            (docs/method.md). None (the default) factors every try.
 
         Returns
         -------
@@ -276,6 +284,16 @@ class CudaSolver(Solver):
         B = check_inputs(self.dev, self.ns, x, T, P, dt, h, rtol, atol, max_steps)
         x, T, P, dt, h = (a.contiguous() for a in (x, T, P, dt, h))
         jx = check_photolysis(J, B, self.nj, self.dev)
+        if reuse is not None and (
+            reuse.shape != (B, self.reuse_doubles)
+            or reuse.dtype != torch.float64
+            or reuse.device != self.dev
+            or not reuse.is_contiguous()
+        ):
+            raise ValueError(
+                f"reuse: this solver's reuse_buffer({B}) expected ([{B}, {self.reuse_doubles}] float64, contiguous, on "
+                f"{self.dev}), got {list(reuse.shape)} {reuse.dtype} on {reuse.device}"
+            )
         xo, ho = torch.empty_like(x), h.clone()
         done, redo, lst, status = (torch.empty(B, dtype=torch.int32, device=self.dev) for _ in range(4))
         nok = torch.empty(B, dtype=torch.float64, device=self.dev)
@@ -303,6 +321,7 @@ class CudaSolver(Solver):
             "max_steps": ctypes.c_int(max_steps),
             "scratch": self._scratch["call"],
             PHOTOLYSIS_ARGUMENT: jx,
+            "reuse": reuse if reuse is not None else ctypes.c_void_p(0),
         }
         grid = max(1, min(-(-B // self.cpb), self.max_blocks))
         launch_kernel(
@@ -314,6 +333,8 @@ class CudaSolver(Solver):
         grid = max(1, min(B, self.rec_blocks))
         arguments = self._arguments("recover", values)
         launch_kernel(self._recover_kernel, grid, WARP_LANES * self.w, self.smem_rec, stream, arguments)
+        if reuse is not None:  # a cell the guard flagged factors afresh at its next call
+            reuse[:, self._reuse_valid].masked_fill_(redo != 0, 0.0)
         self.total += self.count
         self._refuse(x, T, P, dt, jx, status)
         self.flag = redo
@@ -331,6 +352,7 @@ class CudaSolver(Solver):
         atol: float = ATOL,
         max_steps: int = DEFAULT_MAX_STEPS,
         J: torch.Tensor | None = None,
+        reuse: torch.Tensor | None = None,
     ) -> CallResult:
         """Advance each cell by dt: ``launch`` without the flag in its result.
 
@@ -346,6 +368,8 @@ class CudaSolver(Solver):
             Tries per call, keyword only; the recovery has ``REC_STEPS`` times as many.
         J : torch.Tensor, optional
             Photolysis rates [B, branches] in s^-1, keyword only, as ``launch``.
+        reuse : torch.Tensor, optional
+            As ``launch``.
 
         Returns
         -------
@@ -357,8 +381,24 @@ class CudaSolver(Solver):
         ValueError
             As ``launch``, which leaves ``self.flag`` None.
         """
-        r = self.launch(x, T, P, dt, h, rtol=rtol, atol=atol, max_steps=max_steps, J=J)
+        r = self.launch(x, T, P, dt, h, rtol=rtol, atol=atol, max_steps=max_steps, J=J, reuse=reuse)
         return CallResult(r.x, r.h, r.done, r.steps)
+
+    def reuse_buffer(self, cells: int) -> torch.Tensor:
+        """Return an empty reuse buffer for ``launch`` and ``__call__``.
+
+        Parameters
+        ----------
+        cells : int
+            The batch size B of the calls it serves.
+
+        Returns
+        -------
+        torch.Tensor [cells, reuse_doubles]
+            float64 zeros on the solver's device: no cell has factors yet. A row takes ``reuse_doubles`` doubles
+            (about 16 KB for the NCHO network, 23 KB for the 91-species sulfur one).
+        """
+        return torch.zeros((cells, self.reuse_doubles), dtype=torch.float64, device=self.dev)
 
     def export(self, folder: str | Path) -> None:
         """Write what a caller without Python needs to run this solver's kernels.

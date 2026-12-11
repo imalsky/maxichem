@@ -38,11 +38,13 @@ branches enter the call, which then takes J. Calls run one at a time on torch's 
 
 | Member | Meaning |
 | --- | --- |
-| `solver(x, T, P, dt, h, *, rtol, atol, max_steps, J)` | Returns a `CallResult` (x, h, done, steps); raises if it refused a cell |
+| `solver(x, T, P, dt, h, *, rtol, atol, max_steps, J, reuse)` | Returns a `CallResult` (x, h, done, steps); raises if it refused a cell. `reuse` (default None): a buffer from `reuse_buffer(B)`, kept by the caller with each cell in the same row at every call; a first try of the size the cell's last first try had reuses that try's factors ([method.md](method.md#reuse-across-calls)) |
 | `launch(...)` | The same, as a `LaunchResult` with the per-cell flag added: 0 passed the guard, 1 recomputed and passes (a recomputation that drifts is retried with a smaller first try, which changes the computation only where the cap binds, [method.md](method.md#guard-and-recovery)), 2 recomputed and still fails (x, h, done 0 and steps are the last recovery pass's; x may be non-finite) |
 | `flag` | The last call's per-cell flag (int32 [B]), set when `launch` or a call returns; None before the first call and after any call that raised (a refused cell has flag 0, so a flag of a refused call would read as passed) |
 | `fallback` | The last call's counts, as a dict |
 | `check()` | The counts since construction; raises if any cell was below `T_MIN` or above `T_MAX` |
+| `reuse_buffer(cells)` | A zeroed float64 buffer [cells, `reuse_doubles`] on the solver's device for `reuse`; a wrong shape, dtype, device or layout is refused |
+| `reuse_doubles` | Doubles per cell in the reuse buffer: 2 + nnz + 2 ns + 1 (16 KB for NCHO_photo, 23 KB for the 2025 sulfur network) |
 | `export(folder)` | Writes what `cpp/maxichem.hpp` loads |
 | `count`, `total` | The counts on the device: the last call's (int32), and those since construction (int64) |
 | `info` | The kernel's layout |
@@ -121,7 +123,8 @@ struct with `CallResult`'s fields `x`, `h`, `done` and `steps`, so `auto [x1, h1
 with the same message, as `std::invalid_argument`; the export's `meta.txt` carries the limits. J follows `CudaSolver`'s rule
 above. Before any CUDA work, the constructor checks each kernel's argument list in `meta.txt` against the one the call passes
 (`KERNEL_ARGUMENTS`, with J last for call and recover with photolysis): an unknown, missing, repeated or misplaced name, or J on
-the guard, is refused as `std::runtime_error` naming the kernel and the argument.
+the guard, is refused as `std::runtime_error` naming the kernel and the argument. The C++ call does not offer `reuse`: it
+passes none.
 
 | Member | Meaning |
 | --- | --- |
