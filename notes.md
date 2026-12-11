@@ -2456,7 +2456,7 @@ decisions in it:
   snapy alone on an idle machine. A trustworthy flow-alone figure needs an idle machine or the GH200. The chemistry meets oracle.md's 10 us limit at this batch (0.53 and 1.07 us at 614,400 cells;
   the oracle's batch is 2,457,600).
 
-### 2026-12-10 14:00 to 16:39: where the call's time goes; fp32 throughout; double-float (experiments/2026-12-10_speed)
+### 2026-12-10 14:00 to 16:53: where the call's time goes; fp32 throughout; double-float; the fp64 bound (experiments/2026-12-10_speed)
 - Goal set by the maintainer: 0.2 us per cell-call on the RTX 6000 Ada (bench/gpu_speed.py, NCHO_photo, dark, settled
   gas), or a proof that it cannot be reached. Numerics changes and reuse across calls may be checked.
 - Baseline at 16081de, GPU 1: 0.358 us dark at 1.00 step per call, 0.656 us lit at 2.58 steps. A dt = 0 call (screen,
@@ -2490,6 +2490,12 @@ decisions in it:
   43.1 / 29.9, with the sloppy sum 58.2 / 32.9 / 25.3. fp64 is already pipe-bound at 4 warps; the double-float chain
   is latency-bound there, and the kernel holds 4 such warps per SM. fp64 at 4 warps (41.8 ns) matches the kernel's
   dense LU section (54k of 543k cycles, about 36 ns). The 40-bit margin run was stopped as moot.
+- The call is bound by the fp64 pipe (probe/, probe_driver.py, probe_results.txt). Extra independent fmas once per
+  try on both warps, checked present in the SASS: 128 / 256 / 512 / 1024 fp64 per lane give 0.374 / 0.386 / 0.411 /
+  0.459 us against 0.361-0.363, so 0.047-0.048 ns per extra warp fp64 instruction per cell, 89-90 % of the pipe's
+  0.053 ns (0.132 per SM per ns, 142 SMs). 1024 / 4096 fp32 per lane: 0.362 / 0.373 us, about 1/37 of that per
+  instruction. So the time is about the fp64 warp instructions per call times 0.053 ns, and 0.2 us needs about 44 %
+  fewer of them. (The shared-load probe raised the registers to 255 with spills, so it measured nothing.)
 
 ## References (by topic)
 
