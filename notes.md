@@ -499,10 +499,10 @@ One item each: what, the result, when. Reduced-tracer results are in "Reduced tr
   same study, no number recorded (2026-10-31).
 - W-method (ROS34PW2) with Jacobian / LU reuse: 2.4-2.6 tries per call against Rodas3's 1.17-1.27, 0.42-0.62x the speed;
   with unlimited reuse 3 QC paths miss (0.64 dex in H) (2026-10-31).
-- Rodas3 with an LU factor reused across calls: unlimited reuse misses (7 paths, 0.80 dex); a 10-call limit moves 6
-  paths by > 0.03 dex; the conservative rule (refactor at least every 5 calls, or when T moves > 0.1 % or P > 0.5 %)
-  passes but gives 0.99-1.01x at 768 cells and 1.18-1.34x at 32,768-262,144, carrying 11.9 KB per cell. The author
-  (2026-11-02): "probably don't do this".
+- Rodas3 with a factor reused across calls at a try size other than the one it was factored for: misses VULCAN
+  (2026-12-10, kintest quick NCHO: unlimited 461 paths, 6.56 dex; refactor every 5 calls or on T > 0.1 % / P > 0.5 %:
+  142 paths, 1.06 dex). The 2026-11-02 study (unlimited 7 paths, 0.80 dex; the 5-call rule passing at 1.18-1.34x)
+  did not record its try-size rule. Reuse only at an equal try size passes; see the 2026-12-10 log entry.
 - Tried and rejected in VULCAN-JAX (its notes: "Efficiency program", "Ideas not adopted", "Do not retry"):
   layer-parallel solvers (cyclic reduction, BCR), warm starts, float32 in the step, Jacobian / LU reuse across steps,
   tensor cores, register-resident inverses.
@@ -2456,7 +2456,7 @@ decisions in it:
   snapy alone on an idle machine. A trustworthy flow-alone figure needs an idle machine or the GH200. The chemistry meets oracle.md's 10 us limit at this batch (0.53 and 1.07 us at 614,400 cells;
   the oracle's batch is 2,457,600).
 
-### 2026-12-10 14:00 to 17:21: where the call's time goes; fp32 throughout; double-float; the fp64 bound; reuse across calls (experiments/2026-12-10_speed)
+### 2026-12-10 14:00 to 17:54: where the call's time goes; fp32 throughout; double-float; the fp64 bound; reuse across calls (experiments/2026-12-10_speed)
 - Goal set by the maintainer: 0.2 us per cell-call on the RTX 6000 Ada (bench/gpu_speed.py, NCHO_photo, dark, settled
   gas), or a proof that it cannot be reached. Numerics changes and reuse across calls may be checked.
 - Baseline at 16081de, GPU 1: 0.358 us dark at 1.00 step per call, 0.656 us lit at 2.58 steps. A dt = 0 call (screen,
@@ -2506,10 +2506,19 @@ decisions in it:
   reuse 35 / 60 / 71 % of NCHO cell-calls; all have 0 misses, every path's worst error within 0.0013 dex of the
   reference (NCHO) and 0.0033 (sulfur, no thresholds), steps per call +0-1.7 %. Reuse reaches the scored paths
   (no thresholds: QC 63 %, QL 37 % of calls, at |dT|/T up to 0.17). The boxes never reuse (dt differs per stop).
-  The November entry in Do not retry (unlimited reuse: 7 paths, 0.80 dex) could not be traced: its result files
-  are gone, and whether it required an equal try size is not recorded. Not run yet: the full tier, timing with a
-  species check, lit and sulfur timing. At 2,457,600 cells the buffer is 41 GB (NCHO) and 59 GB (sulfur), above
-  the card's 48 GB for sulfur. The derivative kernels and the C++ call would have to carry the same state.
+  The equal try size is what makes it safe: without that check, kintest quick NCHO misses VULCAN with unlimited
+  reuse (461 paths, worst 6.56 dex) and with the November rule (refactor every 5 calls or when T moves > 0.1 % or P
+  > 0.5 %: 142 paths, worst 1.06 dex). The November record (7 paths, 0.80 dex) does not state its try-size rule and
+  its files are gone, so this is the likely cause, not a proven one.
+- Reuse in the coupled run (gcm_reuse.py, a copy of 2026-11-05_gcm10d/gcm10d.py; C48x100, 1,382,400 cells,
+  chemistry every 70 s, 300 cycles from 2026-11-10_figs/_build/hj_spin_c48.pt; gcm_runs/, gcm_compare.txt). T and P
+  change per call by a median 1e-5 / 1.6e-5, p99 5e-4 / 1e-3, max 5e-3 / 1.6e-2 (relative). Solver mean: no reuse
+  0.400 us at 1.117 steps; equal try size only 0.284 us (1.41x), 95.5 % of cells reuse, 1.145 steps; with T, P and
+  species within 1 % 0.292 us (1.37x), 79.6 % reuse, 1.117 steps. Final states against no reuse, 12 scored gases:
+  worst 6.6e-4 / 5.6e-4 dex, no cell above 1e-3 dex. Peak GPU memory 22.8 GB without reuse, 45.4-45.9 GB with it
+  (the card has 48 GB). Not run yet: the full tier, sulfur in the coupled run, lit gas. At 2,457,600 cells the
+  buffer is 41 GB (NCHO) and 59 GB (sulfur). The derivative kernels and the C++ call would have to carry the same
+  state.
 
 ## References (by topic)
 
