@@ -2546,16 +2546,20 @@ decisions in it:
   sulfur 0.0009 / 0.0023 dex, none above 0.01, all cells done. Timing on the committed code (reuse_driver_prod.py,
   settled dark NCHO, 1,382,400 cells, 1 step per call): 0.363 us without a buffer, 0.2347 us with one (1.55x). This
   is the best case, every cell reusing; the bound of 0.2 us is not reached. kintest full NCHO (reuse/ copy with the
-  same rule, against main's numerics): 0 misses either way, path changes at most 0.0017 dex, steps +0.2-1.7 %.
+  equal-size rule, against main's numerics; the copy marks a row invalid only after a rejected reused try, the
+  committed code after any rejected first try): 0 misses either way, path changes at most 0.0017 dex, steps +0.2-1.7 %.
   kintest full sulfur (the same; queue/f_main_sncho.log, f_both_sncho.log, 81 min each): main 0 path misses (worst
   0.007 dex) and only the two pinned box misses, held; with reuse the same misses, worst path error rise 0.0035 dex,
   largest state change 9.1e-4 dex, none above 0.01, steps +0.2-1.4 %, no unfinished call, no guard counts.
-  Coupled sulfur run (C32x100, 614,400 cells, 300 cycles, reuse alone; queue/g_sn_reuse.log, compare_gcm_sn.py):
+  Coupled sulfur run (C32x100, 614,400 cells, 300 cycles, dark: J = 0, reuse alone; queue/g_sn_reuse.log, compare_gcm_sn.py):
   solver 0.914 -> 0.733 us (1.25x), 92 % of cells reuse, worst final change 0.0023 dex (p99 0.0002), 601 cells
   above 1e-3, none above 0.01, no guard counts; peak reserved memory 14.2 -> 29.2 GB. GPU suite, CPU tiers and
   test_export_cpp (C++ bitwise the Python call) pass on the committed code. Merged to main (e2f492d). Decision:
   reuse stays off by default and the GCM does not pass a buffer; a cap on the row's age or its T / P / J change
-  is undecided.
+  is undecided. Before reuse is turned on anywhere: a lit coupled run with and without it, both full tiers on the
+  committed code, one review. A default inside the solver would need each row tied to its cell: the row holds no
+  cell identity, so a caller passing other cells at the same batch size and h (kintest, gpu_speed) would take
+  another cell's factors. At C64x100 the buffer alone (41 GB NCHO, 59 GB sulfur) exceeds the 48 GB card.
 
 ## References (by topic)
 
