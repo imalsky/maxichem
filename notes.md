@@ -2456,7 +2456,7 @@ decisions in it:
   snapy alone on an idle machine. A trustworthy flow-alone figure needs an idle machine or the GH200. The chemistry meets oracle.md's 10 us limit at this batch (0.53 and 1.07 us at 614,400 cells;
   the oracle's batch is 2,457,600).
 
-### 2026-12-10 14:00 to 16:53: where the call's time goes; fp32 throughout; double-float; the fp64 bound (experiments/2026-12-10_speed)
+### 2026-12-10 14:00 to 17:21: where the call's time goes; fp32 throughout; double-float; the fp64 bound; reuse across calls (experiments/2026-12-10_speed)
 - Goal set by the maintainer: 0.2 us per cell-call on the RTX 6000 Ada (bench/gpu_speed.py, NCHO_photo, dark, settled
   gas), or a proof that it cannot be reached. Numerics changes and reuse across calls may be checked.
 - Baseline at 16081de, GPU 1: 0.358 us dark at 1.00 step per call, 0.656 us lit at 2.58 steps. A dt = 0 call (screen,
@@ -2496,6 +2496,20 @@ decisions in it:
   0.053 ns (0.132 per SM per ns, 142 SMs). 1024 / 4096 fp32 per lane: 0.362 / 0.373 us, about 1/37 of that per
   instruction. So the time is about the fp64 warp instructions per call times 0.053 ns, and 0.2 us needs about 44 %
   fewer of them. (The shared-load probe raised the registers to 255 with spills, so it measured nothing.)
+- Reuse of the factored matrix across calls (reuse/, patch_reuse.py, patch_reuse2.py, reuse_driver.py,
+  kintest_reuse.py, reuse_kintest*.log). Per cell the caller carries M's factors, 1 / diagonal, c0, M0^-1 u and the
+  state (16.3 KB NCHO, 23.5 KB sulfur). A first try reuses them when the try size equals the stored one exactly and,
+  per rule, T, P and every species are within thresholds; it computes F only, solves stage 1 on one warp, and keeps
+  stages 2-4 and the step control. A rejected reuse refactors. Timing only, settled dark gas, 1.38 M cells: store
+  only 0.369 us; reuse every call 0.249 us (1.45x); refactor every 5th call 0.249 / 0.367, mean 0.273 us. kintest
+  quick with --ref: reuse off reproduces the reference exactly. Rules (T, P, species thresholds): 1e-3 / 1e-2 / none
+  reuse 35 / 60 / 71 % of NCHO cell-calls; all have 0 misses, every path's worst error within 0.0013 dex of the
+  reference (NCHO) and 0.0033 (sulfur, no thresholds), steps per call +0-1.7 %. Reuse reaches the scored paths
+  (no thresholds: QC 63 %, QL 37 % of calls, at |dT|/T up to 0.17). The boxes never reuse (dt differs per stop).
+  The November entry in Do not retry (unlimited reuse: 7 paths, 0.80 dex) could not be traced: its result files
+  are gone, and whether it required an equal try size is not recorded. Not run yet: the full tier, timing with a
+  species check, lit and sulfur timing. At 2,457,600 cells the buffer is 41 GB (NCHO) and 59 GB (sulfur), above
+  the card's 48 GB for sulfur. The derivative kernels and the C++ call would have to carry the same state.
 
 ## References (by topic)
 
